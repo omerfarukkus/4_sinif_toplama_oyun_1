@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toplama Oyunu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #1a192b; /* Daha Koyu uzay mavisi */
+        }
+        .game-card {
+            background-color: #2c2a4a; /* Koyu uzay mavisi */
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.1'%3E%3Cpath d='M0 38.59l2.83-2.83 1.41 1.41L1.41 40H0v-1.41zM0 1.4l2.83 2.83 1.41-1.41L1.41 0H0v1.41zM38.59 40l-2.83-2.83 1.41-1.41L40 38.59V40h-1.41zM40 1.41l-2.83 2.83-1.41-1.41L38.59 0H40v1.41z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            border: 10px solid #fde68a; /* Açık sarı kenarlık */
+            border-radius: 2.5rem;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            position: relative;
+        }
+        .header-title {
+            font-family: 'Fredoka One', cursive;
+            background-color: #fde68a;
+            color: #4a3f35;
+            border-radius: 1.5rem;
+            box-shadow: 0 6px 0px #e3c159;
+            text-shadow: 1px 1px 1px rgba(255,255,255,0.3);
+        }
+        .question-box {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            font-family: 'Fredoka One', cursive;
+            color: #333;
+        }
+        .option-btn {
+            font-family: 'Fredoka One', cursive;
+            color: #4a3f35;
+            border-radius: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            font-size: 2rem;
+            padding: 0.75rem 0.5rem;
+            border-bottom-width: 6px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            filter: brightness(1.05);
+        }
+        .option-btn:disabled { cursor: not-allowed; opacity: 0.8; }
+
+        #feedback-alert {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); padding: 1rem 2rem;
+            border-radius: 0.75rem; background-color: rgba(0, 0, 0, 0.7);
+            font-size: 3rem; font-weight: 700; text-align: center;
+            opacity: 0; transition: opacity 0.3s ease-in-out;
+            pointer-events: none; z-index: 10;
+        }
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); } 10%, 30%, 50%, 70%, 90% { transform: translateX(-8px); } 20%, 40%, 60%, 80% { transform: translateX(8px); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="game-card w-full max-w-sm mx-auto p-4">
+            
+        <div id="feedback-alert" class="text-white"></div>
+
+        <div class="absolute top-4 left-4 flex items-center space-x-1 text-2xl h-10 z-10">
+            <div id="lives"></div>
+        </div>
+
+        <div class="header-title p-3 text-center mb-4">
+            <p class="text-lg">4. SINIF</p>
+            <p class="text-3xl">TOPLAMA</p>
+        </div>
+        
+        <div id="problem-area" class="flex justify-center items-center my-12 h-20">
+             <div class="question-box p-3 w-4/5 text-center">
+                <p id="question-text" class="text-3xl">1234+5678?</p>
+            </div>
+        </div>
+
+        <div id="options-container" class="grid grid-cols-2 gap-4">
+            <!-- Seçenek butonları buraya gelecek -->
+        </div>
+
+    </div>
+
+    <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4">
+        <div class="game-card w-full max-w-sm mx-auto p-6">
+            <div class="text-center text-white">
+            <h2 id="modal-title" class="text-4xl sm:text-5xl mb-4 font-bold font-['Fredoka_One']">Oyun Bitti!</h2>
+            <p id="modal-message" class="text-xl sm:text-2xl mb-8">Tekrar denemek ister misin?</p>
+            <button id="restart-btn" class="w-full py-3 text-2xl rounded-lg text-white bg-blue-500 hover:bg-blue-600 transition-colors font-bold font-['Fredoka_One']" style="border-bottom: 6px solid #2563eb;">Yeniden Başla</button>
+        </div>
+        </div>
+    </div>
+
+    <script>
+        const livesEl = document.getElementById('lives');
+        const questionTextEl = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const restartBtn = document.getElementById('restart-btn');
+        const feedbackAlert = document.getElementById('feedback-alert');
+
+        const TOTAL_QUESTIONS = 12;
+        const INITIAL_LIVES = 4;
+        const NUM_OPTIONS = 4;
+        const OPTION_COLORS = [
+            { bg: '#5eead4', border: '#14b8a6' }, // Teal
+            { bg: '#fde047', border: '#facc15' }, // Yellow
+            { bg: '#fde047', border: '#facc15' }, // Yellow
+            { bg: '#a3e635', border: '#84cc16' }  // Green
+        ];
+
+        let questions = [];
+        let currentQuestionIndex = 0;
+        let lives = INITIAL_LIVES;
+        let score = 0;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch (e) { console.error("Web Audio API not supported."); }
+            }
+        }
+        
+        function playSound(type) {
+            if (!audioCtx) return;
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.connect(g); g.connect(audioCtx.destination);
+            g.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            if (type === 'correct') {
+                o.type = 'sine'; o.frequency.setValueAtTime(800, audioCtx.currentTime);
+                o.start(); o.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'incorrect') {
+                o.type = 'square'; o.frequency.setValueAtTime(200, audioCtx.currentTime);
+                o.start(); o.stop(audioCtx.currentTime + 0.2);
+            }
+        }
+        
+        function generateAllQuestions() {
+            let allQuestions = [
+                { num1: 3885, num2: 2189, answer: 3885 + 2189 },
+                { num1: 1958, num2: 3569, answer: 1958 + 3569 },
+                { num1: 2856, num2: 4679, answer: 2856 + 4679 },
+                { num1: 1082, num2: 2811, answer: 1082 + 2811 },
+                { num1: 2121, num2: 3971, answer: 2121 + 3971 },
+                { num1: 1898, num2: 1945, answer: 1898 + 1945 },
+                { num1: 2621, num2: 4661, answer: 2621 + 4661 },
+                { num1: 3722, num2: 2169, answer: 3722 + 2169 },
+                { num1: 3757, num2: 566,  answer: 3757 + 566  },
+                { num1: 2554, num2: 939,  answer: 2554 + 939  },
+                { num1: 4739, num2: 1117, answer: 4739 + 1117 },
+                { num1: 3733, num2: 4755, answer: 3733 + 4755 }
+            ];
+
+            for (let i = allQuestions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [allQuestions[i], allQuestions[j]] = [allQuestions[j], allQuestions[i]];
+            }
+            questions = allQuestions.slice(0, TOTAL_QUESTIONS);
+        }
+
+        function updateHUD() {
+            livesEl.innerHTML = '';
+            for (let i = 0; i < INITIAL_LIVES; i++) {
+                const heart = document.createElement('span');
+                heart.textContent = '❤️';
+                heart.style.transition = 'opacity 0.3s';
+                heart.style.opacity = i < lives ? '1' : '0.3';
+                livesEl.appendChild(heart);
+            }
+        }
+
+        function displayQuestion() {
+            if (currentQuestionIndex >= questions.length) return;
+            const q = questions[currentQuestionIndex];
+            questionTextEl.textContent = `${q.num1} + ${q.num2} = ?`;
+            generateOptions(q.answer);
+            updateHUD();
+        }
+        
+        function generateOptions(correctAnswer) {
+            optionsContainer.innerHTML = '';
+            let options = new Set([correctAnswer]);
+            while(options.size < NUM_OPTIONS) {
+                const deviation = Math.floor(Math.random() * 21) + 5;
+                const wrongAnswer = correctAnswer + (Math.random() < 0.5 ? -deviation : deviation);
+                if (wrongAnswer > 0) options.add(wrongAnswer);
+            }
+            const shuffledOptions = Array.from(options).sort(() => Math.random() - 0.5);
+            shuffledOptions.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.classList.add('option-btn');
+                button.onclick = () => handleOptionClick(option, correctAnswer, button);
+                const color = OPTION_COLORS[index];
+                button.style.backgroundColor = color.bg;
+                button.style.borderColor = color.border;
+                button.textContent = option;
+                optionsContainer.appendChild(button);
+            });
+        }
+        
+        function showFeedback(isCorrect) {
+            feedbackAlert.textContent = isCorrect ? 'Doğru!' : 'Yanlış!';
+            feedbackAlert.style.color = isCorrect ? '#22C55E' : '#EF4444';
+            feedbackAlert.style.opacity = '1';
+            setTimeout(() => { feedbackAlert.style.opacity = '0'; }, 800);
+        }
+
+        function handleOptionClick(selectedAnswer, correctAnswer, clickedButton) {
+            initAudio(); 
+            const buttons = optionsContainer.querySelectorAll('button');
+            buttons.forEach(btn => btn.disabled = true);
+
+            if (selectedAnswer === correctAnswer) {
+                score++;
+                clickedButton.style.filter = 'brightness(1.2)';
+                playSound('correct');
+                showFeedback(true);
+                setTimeout(nextQuestion, 1000);
+            } else {
+                lives--;
+                clickedButton.style.backgroundColor = '#ef4444';
+                clickedButton.style.borderColor = '#dc2626';
+                optionsContainer.classList.add('shake');
+                playSound('incorrect');
+                showFeedback(false);
+                
+                buttons.forEach(btn => {
+                    if (parseInt(btn.textContent) === correctAnswer) {
+                         btn.style.filter = 'brightness(1.2)';
+                    }
+                });
+
+                updateHUD();
+                setTimeout(() => optionsContainer.classList.remove('shake'), 500);
+
+                if (lives <= 0) {
+                    setTimeout(() => endGame(false), 1500);
+                } else {
+                    setTimeout(nextQuestion, 2000);
+                }
+            }
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex >= TOTAL_QUESTIONS) {
+                endGame(true);
+            } else {
+                displayQuestion();
+            }
+        }
+
+        function endGame(isWin) {
+            modalTitle.textContent = isWin ? '🎉 Tebrikler! 🎉' : 'Oyun Bitti!';
+            modalMessage.textContent = `Toplam ${TOTAL_QUESTIONS} sorudan ${score} tanesini doğru bildin!`;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        
+        function startGame() {
+            currentQuestionIndex = 0;
+            lives = INITIAL_LIVES;
+            score = 0;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            generateAllQuestions();
+            displayQuestion();
+        }
+        
+        restartBtn.addEventListener('click', startGame);
+        startGame();
+    </script>
+</body>
+</html>
+
